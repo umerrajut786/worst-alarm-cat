@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('..', import.meta.url));
+test('writes a valid 1024x1024 PNG under 1 MiB', () => {
+  const outputDir = mkdtempSync(join(tmpdir(), 'entry-'));
+  const run = spawnSync(process.execPath, [join(root, 'main.ts')], { env: { ...process.env, MAKEFUN_OUTPUT_DIR: outputDir }, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const png = readFileSync(join(outputDir, 'entry.png'));
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.toString('ascii', 12, 16), 'IHDR');
+  assert.equal(png.readUInt32BE(16), 1024);
+  assert.equal(png.readUInt32BE(20), 1024);
+  assert.ok(png.length <= 1048576, `${png.length} bytes`);
+  assert.ok(png.length > 10000, 'image should carry real drawn detail');
+});
